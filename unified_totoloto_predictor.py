@@ -285,17 +285,23 @@ class UnifiedTotolotoPredictor:
     
     def generate_frequency_prediction(self, main_freq, lucky_freq):
         """Generate prediction based on frequency analysis"""
-        # Select numbers with higher frequency, but add some randomness
+        weight = self.strategy_weights['frequency']
+        
+        # Weight influences how many top numbers to consider and randomness
+        top_count = max(10, int(20 * (weight / 50.0)))  # More weight = more top numbers
+        randomness_factor = max(1, int(10 * (50.0 / weight)))  # Less weight = more randomness
+        
         main_candidates = []
-        for num, freq in main_freq.most_common(20):
-            main_candidates.extend([num] * max(1, freq // 10))
+        for num, freq in main_freq.most_common(top_count):
+            main_candidates.extend([num] * max(1, freq // randomness_factor))
         
         prediction_main = sorted(random.sample(main_candidates, 5))
         
-        # Lucky number based on frequency
+        # Lucky number based on frequency with weight influence
+        lucky_top_count = max(4, int(8 * (weight / 50.0)))
         lucky_candidates = []
-        for num, freq in lucky_freq.most_common(8):
-            lucky_candidates.extend([num] * max(1, freq // 5))
+        for num, freq in lucky_freq.most_common(lucky_top_count):
+            lucky_candidates.extend([num] * max(1, freq // max(1, randomness_factor // 2)))
         
         prediction_lucky = random.choice(lucky_candidates)
         
@@ -303,38 +309,104 @@ class UnifiedTotolotoPredictor:
     
     def generate_gap_prediction(self, main_gaps, lucky_gaps):
         """Generate prediction based on gap analysis"""
-        # Select numbers with larger current gaps (overdue numbers)
+        weight = self.strategy_weights['gap']
+        
+        # Weight influences how strictly we follow gap analysis
         gap_scores = [(num, gap) for num, gap in main_gaps.items()]
         gap_scores.sort(key=lambda x: x[1], reverse=True)
         
-        # Take top overdue numbers but add some randomness
-        overdue_main = [num for num, gap in gap_scores[:15]]
-        prediction_main = sorted(random.sample(overdue_main, 5))
+        # Higher weight = focus more on top overdue numbers
+        top_overdue_count = max(8, int(15 * (weight / 40.0)))
+        randomness_pool = max(5, int(25 * (40.0 / weight)))
         
-        # Lucky number based on gap
+        # Take top overdue numbers but add controlled randomness based on weight
+        overdue_main = [num for num, gap in gap_scores[:top_overdue_count]]
+        if len(overdue_main) < 5:
+            # Add some less overdue numbers if needed
+            additional = [num for num, gap in gap_scores[top_overdue_count:randomness_pool]]
+            overdue_main.extend(additional)
+        
+        prediction_main = sorted(random.sample(overdue_main[:randomness_pool], 5))
+        
+        # Lucky number based on gap with weight influence
         lucky_scores = [(num, gap) for num, gap in lucky_gaps.items()]
         lucky_scores.sort(key=lambda x: x[1], reverse=True)
-        prediction_lucky = random.choice([num for num, gap in lucky_scores[:5]])
+        lucky_pool_size = max(3, int(5 * (weight / 40.0)))
+        prediction_lucky = random.choice([num for num, gap in lucky_scores[:lucky_pool_size]])
         
         return prediction_main, prediction_lucky
     
     def generate_pattern_prediction(self, patterns):
         """Generate prediction based on pattern analysis"""
+        weight = self.strategy_weights['pattern']
+        
+        # Weight influences how strictly we follow historical patterns
         prediction_main = []
         
-        # Try to match common patterns
-        # Start with a mix of odd/even
-        odds_needed = random.choice([2, 3])  # Most common ratios
+        # Analyze most common odd/even ratios from patterns
+        ratio_counts = Counter(patterns['odd_even_ratio'])
+        most_common_ratios = [ratio.split(':') for ratio, _ in ratio_counts.most_common(3)]
+        
+        if weight > 30:
+            # Higher weight = stick more to historical patterns
+            odds_needed = int(random.choice(most_common_ratios)[0])
+        else:
+            # Lower weight = more random pattern selection
+            odds_needed = random.choice([1, 2, 3, 4])
+        
         evens_needed = 5 - odds_needed
         
-        # Generate odds and evens
-        odds = random.sample([i for i in range(1, 50, 2)], odds_needed)
-        evens = random.sample([i for i in range(2, 50, 2)], evens_needed)
+        # Weight affects number range selection
+        if weight > 35:
+            # Higher weight = consider high/low balance from patterns
+            high_low_counts = Counter(patterns['high_low_ratio'])
+            common_high_low = [ratio.split(':') for ratio, _ in high_low_counts.most_common(2)]
+            try:
+                lows_needed = int(random.choice(common_high_low)[0])
+                highs_needed = 5 - lows_needed
+                
+                # Generate numbers respecting both odd/even and high/low patterns
+                low_odds = [i for i in range(1, 25, 2)]
+                low_evens = [i for i in range(2, 25, 2)]
+                high_odds = [i for i in range(25, 50, 2)]
+                high_evens = [i for i in range(26, 50, 2)]
+                
+                selected_numbers = []
+                odds_from_low = min(odds_needed, lows_needed)
+                evens_from_low = min(evens_needed, lows_needed - odds_from_low)
+                
+                if odds_from_low > 0:
+                    selected_numbers.extend(random.sample(low_odds, min(odds_from_low, len(low_odds))))
+                if evens_from_low > 0:
+                    selected_numbers.extend(random.sample(low_evens, min(evens_from_low, len(low_evens))))
+                
+                remaining_odds = odds_needed - odds_from_low
+                remaining_evens = evens_needed - evens_from_low
+                
+                if remaining_odds > 0:
+                    selected_numbers.extend(random.sample(high_odds, min(remaining_odds, len(high_odds))))
+                if remaining_evens > 0:
+                    selected_numbers.extend(random.sample(high_evens, min(remaining_evens, len(high_evens))))
+                
+                prediction_main = sorted(selected_numbers[:5])
+            except (ValueError, IndexError):
+                # Fallback to simple odd/even generation
+                odds = random.sample([i for i in range(1, 50, 2)], odds_needed)
+                evens = random.sample([i for i in range(2, 50, 2)], evens_needed)
+                prediction_main = sorted(odds + evens)
+        else:
+            # Lower weight = simpler random generation
+            odds = random.sample([i for i in range(1, 50, 2)], odds_needed)
+            evens = random.sample([i for i in range(2, 50, 2)], evens_needed)
+            prediction_main = sorted(odds + evens)
         
-        prediction_main = sorted(odds + evens)
-        
-        # Lucky number - random
-        prediction_lucky = random.randint(1, 13)
+        # Lucky number selection influenced by weight
+        if weight > 25:
+            # Higher weight = slightly bias towards middle range lucky numbers
+            prediction_lucky = random.choice([4, 5, 6, 7, 8, 9, 10] + list(range(1, 14)))
+        else:
+            # Lower weight = completely random
+            prediction_lucky = random.randint(1, 13)
         
         return prediction_main, prediction_lucky
     
@@ -356,10 +428,18 @@ class UnifiedTotolotoPredictor:
     
     def generate_neural_prediction(self):
         """Generate prediction using trained neural network model"""
+        weight = self.strategy_weights['neural']
+        
         if not TF_AVAILABLE or self.model is None:
-            # Fallback to random prediction
-            prediction_main = sorted(random.sample(range(1, 50), 5))
-            prediction_lucky = random.randint(1, 13)
+            # Fallback to weight-influenced random prediction
+            if weight > 30:
+                # Higher neural weight = more structured random selection
+                prediction_main = sorted(random.sample(range(5, 45), 5))  # Avoid extreme numbers
+                prediction_lucky = random.choice([3, 4, 5, 6, 7, 8, 9, 10, 11])  # Avoid extremes
+            else:
+                # Lower weight = completely random
+                prediction_main = sorted(random.sample(range(1, 50), 5))
+                prediction_lucky = random.randint(1, 13)
             return prediction_main, prediction_lucky
         
         try:
@@ -399,22 +479,50 @@ class UnifiedTotolotoPredictor:
             
             # For main numbers (1-49), select 5 unique numbers
             main_candidates = np.clip(np.round(main_pred), 1, 49).astype(int)
-            all_main = list(range(1, 50))
-            all_main.sort(key=lambda x: min(abs(x - candidate) for candidate in main_candidates))
             
-            for num in all_main:
-                if num not in main_numbers:
-                    main_numbers.append(num)
-                if len(main_numbers) == 5:
-                    break
+            # Weight influences how strictly we follow neural network predictions
+            if weight > 40:
+                # Higher weight = follow neural predictions more closely
+                all_main = list(range(1, 50))
+                all_main.sort(key=lambda x: min(abs(x - candidate) for candidate in main_candidates))
+                
+                for num in all_main:
+                    if num not in main_numbers:
+                        main_numbers.append(num)
+                    if len(main_numbers) == 5:
+                        break
+            else:
+                # Lower weight = add more randomness to neural predictions
+                # Use neural predictions as guidance but add randomness
+                close_numbers = []
+                for candidate in main_candidates[:5]:
+                    # Add some nearby numbers to create a pool
+                    nearby = list(range(max(1, candidate-3), min(50, candidate+4)))
+                    close_numbers.extend(nearby)
+                
+                # Remove duplicates and select randomly from the extended pool
+                close_numbers = list(set(close_numbers))
+                main_numbers = sorted(random.sample(close_numbers, min(5, len(close_numbers))))
+                
+                # Fill remaining slots if needed
+                while len(main_numbers) < 5:
+                    available = [n for n in range(1, 50) if n not in main_numbers]
+                    main_numbers.append(random.choice(available))
+                main_numbers = sorted(main_numbers)
             
             return sorted(main_numbers), lucky_number
             
         except Exception as e:
             print(f"⚠️  Error in neural prediction: {e}")
-            # Fallback to random prediction
-            prediction_main = sorted(random.sample(range(1, 50), 5))
-            prediction_lucky = random.randint(1, 13)
+            # Fallback to weight-influenced random prediction
+            if weight > 30:
+                # Higher neural weight = more structured random selection
+                prediction_main = sorted(random.sample(range(5, 45), 5))  # Avoid extreme numbers
+                prediction_lucky = random.choice([3, 4, 5, 6, 7, 8, 9, 10, 11])  # Avoid extremes
+            else:
+                # Lower weight = completely random
+                prediction_main = sorted(random.sample(range(1, 50), 5))
+                prediction_lucky = random.randint(1, 13)
             return prediction_main, prediction_lucky
     
     
