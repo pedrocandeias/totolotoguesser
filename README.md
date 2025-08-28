@@ -43,25 +43,25 @@ This trains a neural network model using historical data and saves it as `totolo
 python3 unified_totoloto_predictor.py
 
 # Generate 3 predictions with 5 key variations each
-python3 unified_totoloto_predictor.py -n 3 -k 5
+python3 unified_totoloto_predictor.py --num-predictions=3 --num-keys=5
 
 # Generate and validate keys against historical data
-python3 unified_totoloto_predictor.py -k 10 --check-keys
+python3 unified_totoloto_predictor.py --num-keys=10 --check-keys
 
 # Check a specific key against historical data
-python3 unified_totoloto_predictor.py --check-key "2,3,4,5,6:1"
+python3 unified_totoloto_predictor.py --check-key="2,3,4,5,6:1"
 
 # Check your lucky numbers
-python3 unified_totoloto_predictor.py --check-key "7,14,21,28,35:7"
+python3 unified_totoloto_predictor.py --check-key="7,14,21,28,35:7"
 
 # Check all keys from a saved prediction file
-python3 unified_totoloto_predictor.py --prediction-file "predictions/totoloto_predictions_20231128_143022.json"
+python3 unified_totoloto_predictor.py --prediction-file="predictions/totoloto_predictions_20231128_143022.json"
 
 # Check a specific key from a prediction file
-python3 unified_totoloto_predictor.py --prediction-file "predictions/totoloto_predictions_20231128_143022.json" --check-key "7,14,21,28,35:7"
+python3 unified_totoloto_predictor.py --prediction-file="predictions/totoloto_predictions_20231128_143022.json" --check-key="7,14,21,28,35:7"
 
 # Advanced usage with custom weights
-python3 unified_totoloto_predictor.py -n 2 -k 3 --neural-weight 40 --frequency-weight 35 --check-keys
+python3 unified_totoloto_predictor.py --num-predictions=2 --num-keys=3 --neural-weight=40 --frequency-weight=35 --check-keys
 ```
 
 ## Command Line Options
@@ -157,7 +157,7 @@ When using `--check-keys`:
 
 ### Specific Key Validation
 ```bash
-python3 unified_totoloto_predictor.py --check-key "7,14,21,28,35:7"
+python3 unified_totoloto_predictor.py --check-key="7,14,21,28,35:7"
 ```
 ```
 🎯 Checking Specific Key Against Historical Data
@@ -188,7 +188,7 @@ python3 unified_totoloto_predictor.py --check-key "7,14,21,28,35:7"
 
 ### Prediction File Validation
 ```bash
-python3 unified_totoloto_predictor.py --prediction-file "predictions/totoloto_predictions_20231128_143022.json"
+python3 unified_totoloto_predictor.py --prediction-file="predictions/totoloto_predictions_20231128_143022.json"
 ```
 ```
 🎯 Checking All Keys from Prediction File
